@@ -1,0 +1,32 @@
+PI 4B QUICK START  (64-bit Raspberry Pi OS)
+
+    git clone https://github.com/NetPranav/aerial-detector-pi && cd aerial-detector-pi
+    bash setup.sh                     # needs internet once
+    venv/bin/python bench.py          # speed + camera check, writes bench_results.txt
+                                      # bring that file back
+
+Our trained models are the folders models/ours_*  (ours_n_* = small and fast,
+ours_s_* = larger and more accurate). models/stock_* are ready-made models used only
+to measure speed. Replace MODEL below with a folder name.
+
+LIVE CAMERA (window with boxes, q quits; drop --show if there is no screen)
+    venv/bin/python detect.py --model models/MODEL --max-fps 2 --show
+
+ONE IMAGE or A FOLDER OF IMAGES  (annotated copies + label files go to out/)
+    venv/bin/python detect.py --model models/MODEL --source PATH --grid 4 --save out
+
+VIDEO FILE  (writes out/detections.mp4)
+    venv/bin/python detect.py --model models/MODEL --source clip.mp4 --grid 2 --save out
+
+RECOMMENDED (accuracy measured on a Mac with 80 aerial test images; run bench.py for Pi speed)
+    most accurate               : --model models/ours_s_640x480 --grid 2   (about 2.3x slower than the next)
+    balance of accuracy / speed : --model models/ours_n_640x480 --grid 2
+    fastest                     : --model models/ours_n_320x256            (no --grid)
+    --grid 4 adds little over --grid 2 for the larger model and costs about 3.5x more time.
+    buildings are found well without --grid; --grid helps people and trucks.
+
+SETTINGS
+    --grid N      long range: scans N x N tiles too; about N*N+1 times slower (try 2, 4)
+    --threads 4   fastest result when nothing else needs the Pi (default is 2)
+    --conf 0.4    higher = fewer false alarms but more misses (default 0.25)
+    --classes person,truck     report only these classes

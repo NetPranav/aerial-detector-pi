@@ -1,0 +1,154 @@
+{
+  "classes": {
+    "0": "person",
+    "1": "truck",
+    "2": "building"
+  },
+  "images": {
+    "train/visdrone": 25881,
+    "train/nacala": 5200,
+    "train/svamitva": 113,
+    "train/uavid": 849,
+    "train/sdd": 1276,
+    "val/visdrone": 2192,
+    "val/nacala": 466,
+    "val/uavid": 162,
+    "val/sdd": 88,
+    "test/visdrone": 1610,
+    "test/nacala": 934,
+    "test/svamitva": 8,
+    "test/uavid": 111,
+    "test/sdd": 83,
+    "test/visdrone_tiled": 6440
+  },
+  "pseudo_labels": {
+    "from_person_truck_teacher": {
+      "added": {
+        "nacala/person": 173,
+        "nacala/truck": 33,
+        "sdd/truck": 3,
+        "svamitva/person": 2,
+        "svamitva/truck": 3,
+        "uavid/truck": 263
+      },
+      "rejected_conflicts": {
+        "nacala/truck": 152,
+        "sdd/truck": 1,
+        "svamitva/truck": 1,
+        "uavid/truck": 3
+      }
+    },
+    "from_building_teacher": {
+      "added": {
+        "visdrone/building": 22558
+      },
+      "rejected_conflicts": {
+        "visdrone/building": 470
+      }
+    }
+  },
+  "teacher_val_mAP50": {
+    "person_truck": 0.481,
+    "building": 0.896
+  },
+  "test": {
+    "416": {
+      "visdrone": {
+        "images": 1610,
+        "classes": {
+          "person": {
+            "precision": 0.418,
+            "recall": 0.188,
+            "mAP50": 0.171,
+            "mAP50-95": 0.064
+          },
+          "truck": {
+            "precision": 0.39,
+            "recall": 0.235,
+            "mAP50": 0.222,
+            "mAP50-95": 0.129
+          }
+        }
+      },
+      "visdrone_tiled": {
+        "images": 6440,
+        "classes": {
+          "person": {
+            "precision": 0.556,
+            "recall": 0.32,
+            "mAP50": 0.336,
+            "mAP50-95": 0.131
+          },
+          "truck": {
+            "precision": 0.45,
+            "recall": 0.364,
+            "mAP50": 0.348,
+            "mAP50-95": 0.212
+          }
+        }
+      },
+      "nacala": {
+        "images": 934,
+        "classes": {
+          "building": {
+            "precision": 0.911,
+            "recall": 0.872,
+            "mAP50": 0.932,
+            "mAP50-95": 0.712
+          }
+        }
+      },
+      "svamitva": {
+        "images": 8,
+        "classes": {
+          "building": {
+            "precision": 0.351,
+            "recall": 0.364,
+            "mAP50": 0.224,
+            "mAP50-95": 0.147
+          }
+        }
+      },
+      "uavid": {
+        "images": 111,
+        "classes": {
+          "person": {
+            "precision": 0.442,
+            "recall": 0.462,
+            "mAP50": 0.367,
+            "mAP50-95": 0.095
+          },
+          "building": {
+            "precision": 0.571,
+            "recall": 0.599,
+            "mAP50": 0.613,
+            "mAP50-95": 0.351
+          }
+        }
+      },
+      "sdd": {
+        "images": 83,
+        "classes": {
+          "person": {
+            "precision": 0.811,
+            "recall": 0.506,
+            "mAP50": 0.638,
+            "mAP50-95": 0.398
+          },
+          "building": {
+            "precision": 0.74,
+            "recall": 0.489,
+            "mAP50": 0.522,
+            "mAP50-95": 0.336
+          }
+        }
+      }
+    }
+  },
+  "exported": [
+    "ncnn_320x256",
+    "ncnn_416x320",
+    "ncnn_640x480",
+    "model_416x320.onnx"
+  ]
+}
