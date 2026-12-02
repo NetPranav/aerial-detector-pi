@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Side-by-side accuracy of several models on labelled images, split by object size (how close it is).
 
-    python3 tools/compare.py DATA_DIR --truth coco|visdrone --models DIR[,DIR...] --grids 1,2
+    python3 tools/compare.py DATA_DIR --truth coco|visdrone --models DIR[,DIR...]   (A+B = pair) --grids 1,2
 
 DATA_DIR has images/ and labels/ (YOLO format). Uses the same code as the Pi (pi/detect.py).
 Size buckets are the object's height as a share of the image height. Recall is at conf 0.25.
@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pi"))
-from detect import Detector, detect_grid  # noqa: E402
+from detect import Detector, Pair, detect_frame  # noqa: E402
 
 TRUTHS = {"coco": {0: "person", 7: "truck"}, "visdrone": {0: "person", 1: "person", 5: "truck"}}
 BUCKETS = [("<3% tiny", 0, .03), ("3-8% far", .03, .08), ("8-25% mid", .08, .25), (">25% close", .25, 9)]
@@ -37,7 +37,7 @@ def run(det, images, truth_ids, n):
             if len(v) >= 5 and truth_ids.get(int(v[0])):
                 cx, cy, bw, bh = (float(t) for t in v[1:5])
                 gt[truth_ids[int(v[0])]].append(((cx - bw / 2) * w, (cy - bh / 2) * h, (cx + bw / 2) * w, (cy + bh / 2) * h))
-        found = detect_grid(det, cv2.cvtColor(img, cv2.COLOR_BGR2RGB), n)
+        found = detect_frame(det, cv2.cvtColor(img, cv2.COLOR_BGR2RGB), n)
         for c in classes:
             boxes = np.array(gt[c], np.float32).reshape(-1, 4)
             matched = np.zeros(len(boxes))  # confidence of the detection that claimed each object
@@ -80,9 +80,11 @@ def main():
     a = ap.parse_args()
     images = sorted((Path(a.data) / "images").glob("*.jpg"))
     for m in a.models.split(","):
-        det = Detector(m, threads=4, conf=0.05)
+        # "A+B" = Pair: A on the full view, B on the full view and the tiles
+        det = Pair(*(Detector(x, threads=4, conf=0.05) for x in m.split("+"))) if "+" in m else Detector(m, threads=4, conf=0.05)
         for n in (int(g) for g in a.grids.split(",")):
-            report(f"{Path(m).name} grid{n}", run(det, images, TRUTHS[a.truth], n))
+            label = "+".join(Path(x).name for x in m.split("+"))
+            report(f"{label} grid{n}", run(det, images, TRUTHS[a.truth], n))
 
 
 if __name__ == "__main__":

@@ -18,6 +18,15 @@ ONE IMAGE or A FOLDER OF IMAGES  (annotated copies + label files go to out/)
 VIDEO FILE  (writes out/detections.mp4)
     venv/bin/python detect.py --model models/MODEL --source clip.mp4 --grid 2 --save out
 
+MIXED FOOTAGE (close-up AND aerial): run the stock model together with ours
+    venv/bin/python detect.py --model models/stock_640x480 --also models/ours_n_640x480 --grid 2 --max-fps 2 --show
+    The stock model (80 everyday classes, strong on close/ground-level people and trucks) looks at the
+    full view; our model (person, truck, building) looks at the full view and every tile. Boxes are merged.
+    Our models alone are weak on ground-level photos (person recall 2% when close), so use the stock
+    model next to ours unless the footage is all aerial. Add --classes person,truck,building to hide the rest.
+    Cost on a Mac, 2 threads: about 1.25x the time of ours alone (138 vs 110 ms per frame at --grid 2),
+    +45 MB RAM. Pi numbers: run bench.py.
+
 RECOMMENDED (accuracy measured on a Mac with 80 aerial test images; run bench.py for Pi speed)
     most accurate               : --model models/ours_s_640x480 --grid 2   (about 2.3x slower than the next)
     balance of accuracy / speed : --model models/ours_n_640x480 --grid 2

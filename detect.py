@@ -8,6 +8,8 @@ are printed as one JSON object per processed frame on stdout; health lines go to
     python3 detect.py --model models/ncnn_416x320 --source a.jpg --save out
     python3 detect.py --model models/ncnn_416x320 --source folder/ --grid 4 --save out
     python3 detect.py --model models/ncnn_416x320 --source clip.mp4 --save out --show
+    # stock COCO model on the full view + our aerial model on full view and tiles, merged
+    python3 detect.py --model models/stock_640x480 --also models/ours_n_640x480 --grid 2 --source a.jpg --save out
 """
 import argparse
 import ast
@@ -137,6 +139,48 @@ def detect_grid(det, frame, n, edge=2):
     return [found[i] for i in nms(arr[:, 2:], arr[:, 1], arr[:, 0].astype(int), det.iou, max_det=300)]
 
 
+class Pair:
+    """Two models on one frame, boxes merged. `first` (e.g. the stock COCO model) looks at the full view
+    only; `second` (our aerial model) looks at the full view and, with --grid, at every tile. Classes
+    with the same name share an id; classes only the second model knows (building) get new ids."""
+
+    def __init__(self, first, second):
+        self.first, self.second = first, second
+        self.names = dict(first.names)
+        ids = {n: i for i, n in self.names.items()}
+        self.map = {}
+        for i, n in second.names.items():
+            if n not in ids:
+                ids[n] = max(self.names) + 1
+                self.names[ids[n]] = n
+            self.map[i] = ids[n]
+        self.iou = first.iou
+        self.w, self.h = max(first.w, second.w), max(first.h, second.h)
+
+    def grid(self, frame, n):
+        found = list(self.first(frame))
+        found += [(self.map[c], *r) for c, *r in detect_grid(self.second, frame, n)]
+        if not found:
+            return []
+        arr = np.array(found, np.float32)
+        return [found[i] for i in nms(arr[:, 2:], arr[:, 1], arr[:, 0].astype(int), self.iou, max_det=300)]
+
+
+def detect_frame(det, frame, n):
+    """One model or a Pair, optionally with n x n tiles."""
+    return det.grid(frame, n) if isinstance(det, Pair) else detect_grid(det, frame, n)
+
+
+def set_filters(det, class_conf, classes):
+    """Per-class confidence and class filter for a model that may lack some of the named classes."""
+    ids = {n: i for i, n in det.names.items()}
+    for name, value in class_conf.items():
+        if name in ids:
+            det.conf[ids[name]] = value
+    if classes:
+        det.conf[[i for i, n in det.names.items() if n not in classes]] = 2.0
+
+
 def tiles_for(frame, count):
     """Round-robin plan for --tile-scan: full view, then one quadrant at 2x detail, repeat."""
     h, w = frame.shape[:2]
@@ -261,6 +305,8 @@ class Output:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", required=True, help="exported NCNN model directory")
+    ap.add_argument("--also", help="second model directory, e.g. our aerial model next to the stock one in --model: "
+                                   "--model looks at the full view, --also at the full view and the --grid tiles")
     ap.add_argument("--source", default="camera", help="'camera', an image, a folder of images or a video")
     ap.add_argument("--threads", type=int, default=2, help="CPU cores the detector may use")
     ap.add_argument("--max-fps", type=float, default=4.0, help="camera only: cap on detections per second (0 = no cap)")
@@ -286,7 +332,19 @@ def main():
         os.nice(args.nice)
     class_conf = {k: float(v) for k, v in (p.split("=") for p in args.class_conf.split(",") if p)}
     classes = [c.strip() for c in args.classes.split(",") if c.strip()]
-    det = Detector(args.model, args.threads, args.conf, args.iou, class_conf, classes)
+    if args.also:
+        if args.tile_scan:
+            ap.error("--tile-scan cannot be combined with --also")
+        first = Detector(args.model, args.threads, args.conf, args.iou)
+        second = Detector(args.also, args.threads, args.conf, args.iou)
+        det = Pair(first, second)
+        unknown = [n for n in list(classes) + list(class_conf) if n not in det.names.values()]
+        if unknown:
+            ap.error(f"unknown class {unknown}; the two models have {sorted(det.names.values())}")
+        for d in (first, second):
+            set_filters(d, class_conf, classes)
+    else:
+        det = Detector(args.model, args.threads, args.conf, args.iou, class_conf, classes)
     live = args.source == "camera"
     source_fps = args.max_fps or args.camera_fps
     if live:
@@ -317,7 +375,7 @@ def main():
             stamp = time.time()
             region, view, dx, dy = tiles_for(frame, count) if args.tile_scan else ("full", frame, 0, 0)
             t0 = time.perf_counter()
-            found = detect_grid(det, view, args.grid)
+            found = detect_frame(det, view, args.grid)
             ms = (time.perf_counter() - t0) * 1000
             found = [(c, p, x1 + dx, y1 + dy, x2 + dx, y2 + dy) for c, p, x1, y1, x2, y2 in found]
             fh, fw = frame.shape[:2]
